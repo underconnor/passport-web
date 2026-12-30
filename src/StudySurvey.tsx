@@ -13,7 +13,7 @@ export function StudySurvey({ id, csrfToken, onUnauthorized, onReauthenticate }:
   const [form,setForm] = useState<Form|null>(null);
   const [selected,setSelected] = useState<Set<number>>(new Set());
   const [unavailable,setUnavailable] = useState(false);
-  const [consent,setConsent]=useState(false);
+  const consentDialog = useRef<HTMLDialogElement>(null);
   const [busy,setBusy] = useState(false);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
@@ -37,7 +37,7 @@ export function StudySurvey({ id, csrfToken, onUnauthorized, onReauthenticate }:
     setLoading(true); setForm(null); setError(""); setAuthRequired(false);
     api<Form>(endpoint,{signal:controller.signal}).then(v=>{
       if(controller.signal.aborted)return;
-      setForm(v); setSelected(new Set(v.response?.slots??[])); setUnavailable(v.response?.unavailable??false); setSaved(Boolean(v.response));setConsent(Boolean(v.response));
+      setForm(v); setSelected(new Set(v.response?.slots??[])); setUnavailable(v.response?.unavailable??false); setSaved(Boolean(v.response));
     }).catch(e=>{if(!controller.signal.aborted)failure(e)}).finally(()=>{if(!controller.signal.aborted)setLoading(false)});
     return ()=>controller.abort();
   }, [attempt,id]);
@@ -67,8 +67,12 @@ export function StudySurvey({ id, csrfToken, onUnauthorized, onReauthenticate }:
   function move(event:PointerEvent<HTMLDivElement>){if(!drag.current||drag.current.pointer!==event.pointerId)return;const cell=document.elementFromPoint(event.clientX,event.clientY)?.closest<HTMLElement>("[data-slot]");if(cell)paint(Number(cell.dataset.slot));}
   function stop(){drag.current=null;}
   function toggleDay(day:number) { if(disabled)return;setSaved(false);setSelected(prev=>{const next=new Set(prev);const all=Array.from({length:24},(_,i)=>day*24+i);const clear=all.every(x=>next.has(x));for(const i of all)clear?next.delete(i):next.add(i);return next;}); }
+  function requestSubmit() {
+    if(form?.response) void submit();
+    else consentDialog.current?.showModal();
+  }
   async function submit() {
-    if(!form||!form.survey.open||busy||!consent||(!unavailable&&!selected.size))return;
+    if(!form||!form.survey.open||busy||(!unavailable&&!selected.size))return;
     setBusy(true);setError("");setSaved(false);
     const controller=new AbortController();active.current=controller;
     try {
@@ -80,24 +84,26 @@ export function StudySurvey({ id, csrfToken, onUnauthorized, onReauthenticate }:
   if(!form || authRequired)return <section className="panel survey-shell"><p role="alert">{error||"설문을 불러오지 못했습니다."}</p>{authRequired?<button onClick={onReauthenticate}>학교 인증 확인</button>:<button onClick={()=>setAttempt(v=>v+1)}>다시 시도</button>}</section>;
   if(!form.survey.open)return <section className="survey-shell"><header className="survey-intro"><h2>{form.survey.title}</h2><p>이 설문은 마감되었습니다.</p>{form.response&&<p>제출한 응답은 저장되어 있습니다.</p>}</header></section>;
   return <section className="survey-shell" aria-labelledby="study-title">
-    <header className="survey-intro"><span className="survey-kicker">OVERWORLD · SURVEY</span><h2 id="study-title">{form.survey.title}</h2><p>참여할 수 있는 시간대를 모두 선택해 주세요.</p></header>
+    <header className="survey-intro"><h2 id="study-title">{form.survey.title}</h2></header>
     <div className="survey-person" aria-label="학교 인증 정보">
-      <div><span>이름</span><strong>{form.identity.displayName}</strong></div><div><span>학번</span><strong>{form.identity.studentId}</strong></div><div><span>소모임 회원 여부</span><strong>{membership(form.identity.membershipStatus)}</strong></div>
-      <small>학교 인증 정보로 자동 입력되며 수정할 수 없습니다.</small>
+      <div><span>학번</span><strong>{form.identity.studentId}</strong></div><div><span>이름</span><strong>{form.identity.displayName}</strong></div><div><span>소모임 회원 여부</span><strong>{membership(form.identity.membershipStatus)}</strong></div>
     </div>
-    <div className="survey-question"><div className="survey-question-head"><div><h3>{form.survey.question}</h3><p>평일 · 한국시간(KST) · 30분 단위</p></div><button type="button" disabled={disabled||selected.size===0} onClick={()=>{setSelected(new Set());setSaved(false)}}>지우기</button></div>
-    <div className="survey-legend"><span><i/>참여 가능</span><span>클릭하거나 드래그해 선택</span></div>
+    <div className="survey-question"><div className="survey-question-head"><h3>{form.survey.question}</h3><button type="button" disabled={disabled||selected.size===0} onClick={()=>{setSelected(new Set());setSaved(false)}}>지우기</button></div>
     <div className="survey-grid" aria-label="주간 시간표" onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
-      <span className="survey-tz">KST</span>{form.survey.days.map((day,d)=><button className="survey-day" key={day} type="button" disabled={disabled} onClick={()=>toggleDay(d)} aria-label={day+"요일 전체 선택 또는 해제"}>{day}</button>)}
+      <span aria-hidden="true"/>{form.survey.days.map((day,d)=><button className="survey-day" key={day} type="button" disabled={disabled} onClick={()=>toggleDay(d)} aria-label={day+"요일 전체 선택 또는 해제"}>{day}</button>)}
       {Array.from({length:24},(_,t)=><Fragment key={t}><span className={"survey-time "+(t%2?"muted":"")}>{time(t)}</span>{form.survey.days.map((day,d)=>{const id=d*24+t;return <button key={id} type="button" className={"survey-cell "+(selected.has(id)?"selected":"")+(t%2?" half":"")} data-slot={id} aria-label={day+"요일 "+time(t)+"–"+time(t+1)} aria-pressed={selected.has(id)} disabled={disabled} onClick={event=>{if(event.detail===0||!mousePainted.current)toggle(id);mousePainted.current=false;}} onTouchStart={()=>{mousePainted.current=false}}/>} )}</Fragment>)}
       <span className="survey-time">23:00</span>
     </div>
     <label className="survey-unavailable"><input type="checkbox" checked={unavailable} disabled={busy} onChange={e=>{setUnavailable(e.target.checked);if(e.target.checked)setSelected(new Set());setSaved(false)}}/>참여 어려움 (희망하지 않음)</label></div>
-    <div className="survey-submit"><p>이름·학번·소모임 회원 여부·선택 시간은 설문에 따른 일정 조율에만 이용하며 담당 운영진만 확인합니다. 일정 조율 완료 후에는 운영진에게 응답 삭제 또는 동의 철회를 요청할 수 있습니다. 동의하지 않아도 기존 서비스 이용에 영향이 없습니다.</p>
-      <label className="survey-consent"><input type="checkbox" checked={consent} disabled={busy} onChange={e=>{setConsent(e.target.checked);setSaved(false)}}/>개인정보 수집·이용에 동의합니다.</label>
+    <div className="survey-submit">
       {error&&<p className="notice notice-error" role="alert">{error}</p>}
-      {saved&&<p className="survey-success" role="status">응답을 저장했습니다. 다시 수정할 수 있어요.</p>}
-      <div className="survey-submit-row"><span>{unavailable?"참여 어려움":selected.size+"개 시간대 선택"}</span><button className="primary" type="button" disabled={busy||!consent||(!unavailable&&!selected.size)} onClick={()=>void submit()}>{busy?"저장 중…":form.response?"응답 수정":"응답 제출"}</button></div>
+      {saved&&<p className="survey-success" role="status">응답을 저장했습니다.</p>}
+      <button className="primary survey-submit-button" type="button" disabled={busy||(!unavailable&&!selected.size)} onClick={requestSubmit}>{busy?"저장 중…":form.response?"응답 수정":"제출"}</button>
+      <dialog className="survey-confirm" ref={consentDialog} aria-labelledby="survey-confirm-title">
+        <h3 id="survey-confirm-title">응답 제출</h3>
+        <p>이름·학번·소모임 회원 여부·선택 시간은 일정 조율에만 이용되며 담당 운영진만 확인합니다. 일정 조율 후 운영진에게 삭제 또는 동의 철회를 요청할 수 있습니다. 동의하지 않아도 기존 서비스 이용에 영향이 없습니다.</p>
+        <div className="survey-confirm-actions"><button type="button" onClick={()=>consentDialog.current?.close()}>취소</button><button className="primary" type="button" onClick={()=>{consentDialog.current?.close();void submit()}}>동의하고 제출</button></div>
+      </dialog>
     </div>
   </section>;
 }
