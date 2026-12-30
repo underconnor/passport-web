@@ -85,7 +85,8 @@ export function StudySurvey({ id, csrfToken, onUnauthorized, onReauthenticate }:
   if(!form.survey.open)return <section className="survey-shell"><header className="survey-intro"><h2>{form.survey.title}</h2><p>이 설문은 마감되었습니다.</p>{form.response&&<p>제출한 응답은 저장되어 있습니다.</p>}</header></section>;
   return <section className="survey-shell" aria-labelledby="study-title">
     <header className="survey-intro"><h2 id="study-title">{form.survey.title}</h2></header>
-    <div className="survey-person" aria-label="학교 인증 정보">
+    <div className="survey-person" aria-labelledby="survey-person-title">
+      <h3 id="survey-person-title">회원정보</h3>
       <div><span>학번</span><strong>{form.identity.studentId}</strong></div><div><span>이름</span><strong>{form.identity.displayName}</strong></div><div><span>소모임 회원 여부</span><strong>{membership(form.identity.membershipStatus)}</strong></div>
     </div>
     <div className="survey-question"><div className="survey-question-head"><h3>{form.survey.question}</h3><button type="button" disabled={disabled||selected.size===0} onClick={()=>{setSelected(new Set());setSaved(false)}}>지우기</button></div>
