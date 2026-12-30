@@ -2,31 +2,14 @@ import { Fragment, useEffect, useRef, useState, type PointerEvent } from "react"
 import { api, ApiError, errorMessage } from "./api";
 import "./study-survey.css";
 
-export const surveyPath = "/surveys/winter-study";
-const endpoint = "/surveys/winter-study";
-const returnKey = "passport-survey-return";
-export function rememberSurveyReturn() { try { sessionStorage.setItem(returnKey, String(Date.now())); } catch {} }
-const initialSurvey = (() => {
-  const direct = window.location.pathname.replace(/\/$/, "") === surveyPath;
-  try {
-    const saved = Number(sessionStorage.getItem(returnKey));
-    sessionStorage.removeItem(returnKey);
-    if (!direct && saved > 0 && Date.now() - saved < 10*60_000 && window.location.pathname === "/") {
-      window.history.replaceState(null, "", surveyPath + window.location.search);
-      return true;
-    }
-  } catch {}
-  return direct;
-})();
-export function surveyInitialPath() { return initialSurvey; }
-
 type Answer = { slots: number[]; unavailable: boolean; updatedAt: string };
-type Definition = { title: string; question: string; timezone: string; days: string[]; startHour: number; slotsPerDay: number; slotMinutes: number; consentVersion: string };
+type Definition = { id: string; open: boolean; title: string; question: string; timezone: string; days: string[]; startHour: number; slotsPerDay: number; slotMinutes: number; consentVersion: string };
 type Form = { survey: Definition; identity: { displayName: string; studentId: string; membershipStatus: string }; response: Answer | null };
 const membership = (s: string) => s === "active" ? "회원" : s === "revoked" ? "비회원" : "명부 확인 필요";
 const time = (t: number) => String(11 + Math.floor(t/2)).padStart(2,"0") + ":" + (t%2 ? "30" : "00");
 
-export function StudySurvey({ csrfToken, onUnauthorized, onReauthenticate }: { csrfToken: string; onUnauthorized: (failure: ApiError) => void; onReauthenticate: () => void }) {
+export function StudySurvey({ id, csrfToken, onUnauthorized, onReauthenticate }: { id: string; csrfToken: string; onUnauthorized: (failure: ApiError) => void; onReauthenticate: () => void }) {
+  const endpoint = "/surveys/"+id;
   const [form,setForm] = useState<Form|null>(null);
   const [selected,setSelected] = useState<Set<number>>(new Set());
   const [unavailable,setUnavailable] = useState(false);
@@ -44,6 +27,8 @@ export function StudySurvey({ csrfToken, onUnauthorized, onReauthenticate }: { c
   function failure(e: unknown) {
     if(e instanceof ApiError && e.status===401) unauthorized.current(e);
     if(e instanceof ApiError && ["university_login_required","survey_student_id_required"].includes(e.code)) { setAuthRequired(true); setError("학교 인증 또는 학번을 갱신한 뒤 설문에 참여해 주세요."); }
+    else if(e instanceof ApiError && e.code==="survey_closed") {setError("이 설문은 마감되었습니다.");setAttempt(v=>v+1);}
+    else if(e instanceof ApiError && e.code==="survey_not_found")setError("존재하지 않는 설문 링크입니다.");
     else setError(errorMessage(e));
   }
   useEffect(() => {
@@ -55,7 +40,7 @@ export function StudySurvey({ csrfToken, onUnauthorized, onReauthenticate }: { c
       setForm(v); setSelected(new Set(v.response?.slots??[])); setUnavailable(v.response?.unavailable??false); setSaved(Boolean(v.response));setConsent(Boolean(v.response));
     }).catch(e=>{if(!controller.signal.aborted)failure(e)}).finally(()=>{if(!controller.signal.aborted)setLoading(false)});
     return ()=>controller.abort();
-  }, [attempt]);
+  }, [attempt,id]);
   useEffect(()=>()=>active.current?.abort(),[]);
   const disabled = busy || unavailable;
   function toggle(id:number) {
@@ -83,7 +68,7 @@ export function StudySurvey({ csrfToken, onUnauthorized, onReauthenticate }: { c
   function stop(){drag.current=null;}
   function toggleDay(day:number) { if(disabled)return;setSaved(false);setSelected(prev=>{const next=new Set(prev);const all=Array.from({length:24},(_,i)=>day*24+i);const clear=all.every(x=>next.has(x));for(const i of all)clear?next.delete(i):next.add(i);return next;}); }
   async function submit() {
-    if(!form||busy||!consent||(!unavailable&&!selected.size))return;
+    if(!form||!form.survey.open||busy||!consent||(!unavailable&&!selected.size))return;
     setBusy(true);setError("");setSaved(false);
     const controller=new AbortController();active.current=controller;
     try {
@@ -93,8 +78,9 @@ export function StudySurvey({ csrfToken, onUnauthorized, onReauthenticate }: { c
   }
   if(loading)return <section className="panel" aria-busy="true">설문을 불러오는 중…</section>;
   if(!form || authRequired)return <section className="panel survey-shell"><p role="alert">{error||"설문을 불러오지 못했습니다."}</p>{authRequired?<button onClick={onReauthenticate}>학교 인증 확인</button>:<button onClick={()=>setAttempt(v=>v+1)}>다시 시도</button>}</section>;
+  if(!form.survey.open)return <section className="survey-shell"><header className="survey-intro"><h2>{form.survey.title}</h2><p>이 설문은 마감되었습니다.</p>{form.response&&<p>제출한 응답은 저장되어 있습니다.</p>}</header></section>;
   return <section className="survey-shell" aria-labelledby="study-title">
-    <header className="survey-intro"><span className="survey-kicker">OVERWORLD · STUDY</span><h2 id="study-title">{form.survey.title}</h2><p>방학 중 스터디 일정을 함께 정해요. 참여할 수 있는 시간대를 모두 선택해 주세요.</p></header>
+    <header className="survey-intro"><span className="survey-kicker">OVERWORLD · SURVEY</span><h2 id="study-title">{form.survey.title}</h2><p>참여할 수 있는 시간대를 모두 선택해 주세요.</p></header>
     <div className="survey-person" aria-label="학교 인증 정보">
       <div><span>이름</span><strong>{form.identity.displayName}</strong></div><div><span>학번</span><strong>{form.identity.studentId}</strong></div><div><span>소모임 회원 여부</span><strong>{membership(form.identity.membershipStatus)}</strong></div>
       <small>학교 인증 정보로 자동 입력되며 수정할 수 없습니다.</small>
@@ -107,7 +93,7 @@ export function StudySurvey({ csrfToken, onUnauthorized, onReauthenticate }: { c
       <span className="survey-time">23:00</span>
     </div>
     <label className="survey-unavailable"><input type="checkbox" checked={unavailable} disabled={busy} onChange={e=>{setUnavailable(e.target.checked);if(e.target.checked)setSelected(new Set());setSaved(false)}}/>참여 어려움 (희망하지 않음)</label></div>
-    <div className="survey-submit"><p>이름·학번·소모임 회원 여부·선택 시간은 스터디 일정 조율에만 이용하며 담당 운영진만 확인합니다. 일정 조율 완료 후에는 운영진에게 응답 삭제 또는 동의 철회를 요청할 수 있습니다. 동의하지 않아도 기존 서비스 이용에 영향이 없습니다.</p>
+    <div className="survey-submit"><p>이름·학번·소모임 회원 여부·선택 시간은 설문에 따른 일정 조율에만 이용하며 담당 운영진만 확인합니다. 일정 조율 완료 후에는 운영진에게 응답 삭제 또는 동의 철회를 요청할 수 있습니다. 동의하지 않아도 기존 서비스 이용에 영향이 없습니다.</p>
       <label className="survey-consent"><input type="checkbox" checked={consent} disabled={busy} onChange={e=>{setConsent(e.target.checked);setSaved(false)}}/>개인정보 수집·이용에 동의합니다.</label>
       {error&&<p className="notice notice-error" role="alert">{error}</p>}
       {saved&&<p className="survey-success" role="status">응답을 저장했습니다. 다시 수정할 수 있어요.</p>}
