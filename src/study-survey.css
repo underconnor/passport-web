@@ -1,9 +1,10 @@
-.survey-shell{max-width:620px;margin:0 auto;color:var(--text,#202a36);padding:0 0 16px}
-.survey-standalone{min-height:100vh;padding:40px 24px 50px;background:#fff;width:100%;box-sizing:border-box}
-.survey-intro{margin:0 0 32px}
-.survey-intro h2{font-size:clamp(26px,5vw,34px);line-height:1.25;letter-spacing:-.055em;margin:0;font-weight:750}
+.survey-shell{max-width:640px;margin:0 auto;color:var(--text,#202a36);padding:0 0 16px}
+.survey-standalone{min-height:100vh;padding:36px 20px 44px;background:#f0f4fa;width:100%;box-sizing:border-box}
+.survey-intro,.survey-person,.survey-question{background:#fff;border-radius:16px;padding:24px 26px;box-shadow:0 1px 3px #1429440a}
+.survey-intro{margin:0 0 12px;border-top:6px solid #2867d6;padding-top:26px;padding-bottom:26px}
+.survey-intro h2{font-size:clamp(24px,5vw,32px);line-height:1.25;letter-spacing:-.055em;margin:0;font-weight:750}
 .survey-intro p{color:#657084;font-size:15px;line-height:1.6;margin:12px 0 0}
-.survey-person{display:grid;gap:13px;margin:0 0 39px}
+.survey-person{display:grid;gap:13px;margin:0 0 12px}
 .survey-person>div{display:grid;grid-template-columns:140px minmax(0,1fr);align-items:baseline;gap:12px}
 .survey-person span{font-size:15px;color:#667386}
 .survey-person strong{font-size:16px;font-weight:650;overflow-wrap:anywhere}
@@ -21,8 +22,8 @@
 .survey-time{font-size:12px;font-variant-numeric:tabular-nums;color:#48566a}.survey-time.muted{color:#7c8797}
 .survey-unavailable{display:flex;align-items:center;gap:10px;margin-top:20px;font-size:15px;cursor:pointer;font-weight:600}
 .survey-unavailable input{width:18px;height:18px;accent-color:#2867d6;margin:0}
-.survey-submit{margin-top:30px}
-.survey-submit button.survey-submit-button{display:block;width:100%;min-height:54px;border-radius:999px;border:0;background:#2867d6;color:#fff;font-size:16px;font-weight:700;box-shadow:none}
+.survey-submit{margin-top:16px}
+.survey-submit button.survey-submit-button{display:block;width:100%;min-height:52px;border-radius:999px;border:0;background:#2867d6;color:#fff;font-size:16px;font-weight:700;box-shadow:none}
 .survey-submit button:disabled{opacity:.5}
 .survey-success{color:#167649;margin:0 0 12px}
 .survey-confirm{box-sizing:border-box;max-width:min(420px,calc(100vw - 36px));padding:23px;border:0;border-radius:20px;color:var(--text,#202a36);box-shadow:0 16px 64px #0002}
@@ -31,11 +32,11 @@
 .survey-confirm p{font-size:15px;line-height:1.6;margin:0}
 .survey-confirm-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:20px}
 .survey-confirm-actions button{border-radius:999px}
-@media(max-width:540px){.survey-standalone{padding:26px 20px 32px}.survey-intro{margin-bottom:28px}.survey-person{gap:12px;margin-bottom:32px}.survey-person>div{grid-template-columns:128px minmax(0,1fr)}.survey-grid{grid-template-columns:43px repeat(5,minmax(0,1fr))}.survey-grid button.survey-cell{min-height:27px}.survey-question h3{font-size:17px}}
+@media(max-width:540px){.survey-intro,.survey-person,.survey-question{padding:20px 16px;border-radius:14px}.survey-intro{padding-top:22px;padding-bottom:22px}.survey-person{gap:12px}.survey-person>div{grid-template-columns:128px minmax(0,1fr)}.survey-grid{grid-template-columns:43px repeat(5,minmax(0,1fr))}.survey-grid button.survey-cell{min-height:27px}.survey-question h3{font-size:17px}}
 .survey-login-card{margin:40px auto;max-width:430px;background:#fff;border:1px solid #e0e5ed;border-radius:16px;padding:26px;box-sizing:border-box}
 .survey-mark{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:750;color:#245fbc;margin-bottom:24px}
 .survey-login-card h1{font-size:28px;line-height:1.25;margin:0 0 12px;letter-spacing:-.04em}
 .survey-login-hint{font-size:14px;color:#667386;margin-bottom:22px}
 .survey-login-submit{display:block;width:100%;padding:13px!important;background:#2867d6!important;color:#fff!important;border:0!important;border-radius:9px!important;font-weight:700;margin-top:18px}
 .survey-login-submit:disabled{opacity:.5}
-@media(max-width:540px){.survey-standalone{padding:10px 12px 30px}.survey-login-card{margin:22px auto;padding:20px}}
+@media(max-width:540px){.survey-standalone{padding:16px 12px 30px}.survey-login-card{margin:22px auto;padding:20px}}
