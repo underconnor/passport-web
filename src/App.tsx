@@ -18,19 +18,21 @@ import { MembershipCard } from "./MembershipCard";
 import { MinecraftPortrait } from "./MinecraftPortrait";
 import { AppShell, Brand, DevelopmentStrip, Icon } from "./ui";
 import type { IconName } from "./ui";
-type View = "dashboard" | "minecraft" | "discord" | "servers" | "stats" | "manual";
+import { StudySurvey, surveyPath, surveyInitialPath, rememberSurveyReturn } from "./StudySurvey";
+type View = "dashboard" | "minecraft" | "discord" | "servers" | "stats" | "manual" | "survey";
 const navigation: { id: View; label: string; icon: IconName }[] = [
   { id: "dashboard", label: "내 계정", icon: "dashboard" },
   { id: "minecraft", label: "Minecraft 연결", icon: "check" },
   { id: "discord", label: "Discord 연결", icon: "settings" },
   { id: "servers", label: "접속 서버", icon: "book" },
   { id: "stats", label: "내 플레이 기록", icon: "dashboard" },
+  { id: "survey", label: "설문", icon: "check" },
   { id: "manual", label: "매뉴얼", icon: "book" },
 ];
 
 export function App() {
   const [view, setView] = useState<View>(
-    window.location.pathname === "/manual" ? "manual" : window.location.pathname === "/me/stats" ? "stats" : discordLinkReference || invalidDiscordLinkPath ? "discord" : linkReference || invalidLinkPath ? "minecraft" : "dashboard",
+    surveyInitialPath() ? "survey" : window.location.pathname === "/manual" ? "manual" : window.location.pathname === "/me/stats" ? "stats" : discordLinkReference || invalidDiscordLinkPath ? "discord" : linkReference || invalidLinkPath ? "minecraft" : "dashboard",
   );
   const [session, setSession] = useState<AuthSession | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -377,6 +379,7 @@ export function App() {
         },
         csrfToken,
       });
+      if (view === "survey") rememberSurveyReturn();
       window.location.assign(schoolLoginDestination(result.url));
     });
   const alerts = (
@@ -439,6 +442,7 @@ export function App() {
       clearAuthenticatedState();
       await refresh();
       setView("dashboard");
+      window.history.replaceState(null, "", "/");
       setNotice("로그아웃했습니다.");
     });
 
@@ -464,7 +468,7 @@ export function App() {
         <main className="login-shell">
           <section className="login-card" aria-busy={loading}>
             <div className="login-brand-row"><Brand large /><a href="/manual">매뉴얼</a></div>
-            <h1>{targetDiscordId ? "내 Discord 계정 연결" : targetLinkId ? "내 Minecraft 계정 연결" : "Overworld에 오신 것을 환영해요"}</h1>
+            <h1>{targetDiscordId ? "내 Discord 계정 연결" : targetLinkId ? "내 Minecraft 계정 연결" : view === "survey" ? "설문에 참여하려면 로그인하세요" : "Overworld에 오신 것을 환영해요"}</h1>
             <p className="login-description">
               {targetLinkId || targetDiscordId ? "아래 계정이 본인 계정인지 확인해 주세요." : "학교 계정으로 로그인하고"}
               <br />{targetDiscordId ? "학교 인증 후 디스코드 역할과 닉네임을 반영합니다." : targetLinkId ? "학교 인증을 마치면 게임에 자동으로 연결됩니다." : "Minecraft와 Discord 계정을 관리하세요."}
@@ -791,7 +795,7 @@ export function App() {
       title={currentNavigation.label}
       navItems={navigation}
       activeView={view}
-      onNavigate={(id) => { setView(id as View); if (!hasLink && !hasDiscordLink) window.history.replaceState(null, "", id === "manual" ? "/manual" : id === "stats" ? "/me/stats" : "/"); }}
+      onNavigate={(id) => { setView(id as View); if (!hasLink && !hasDiscordLink) window.history.replaceState(null, "", id === "survey" ? surveyPath : id === "manual" ? "/manual" : id === "stats" ? "/me/stats" : "/"); }}
       displayName={profile.displayName}
       description={access?.label ?? "회원 확인 대기"}
       development={development}
@@ -801,7 +805,7 @@ export function App() {
       <div className="page-head">
         <div>
           <h1>{currentNavigation.label}</h1>
-          {view !== "minecraft" && view !== "manual" ? <p>
+          {view !== "minecraft" && view !== "manual" && view !== "survey" ? <p>
             {view === "dashboard"
               ? `${profile.displayName}님의 계정과 접속 권한을 확인하세요.`
               : view === "discord"
@@ -809,7 +813,7 @@ export function App() {
                   : view === "stats" ? "내가 플레이한 서버별 기록과 전체 누적 기록을 확인합니다." : "현재 접속할 수 있는 서버를 확인합니다."}
           </p> : null}
         </div>
-        {view !== "stats" && view !== "manual" ? <button
+        {view !== "stats" && view !== "manual" && view !== "survey" ? <button
           disabled={disabled}
           onClick={() => void perform("refresh", refresh)}
         >
@@ -821,7 +825,7 @@ export function App() {
         await api("/me/privacy/consent", { method: "POST", body: { consent: { accepted: true, version } }, csrfToken });
         await refresh(); setNotice("변경된 개인정보 안내에 동의했습니다. 게임 기능이 순서대로 반영됩니다.");
       })} /> : null}
-      {view === "manual" ? <ManualView /> : view === "stats" ? <StatsView endpoint="/me/stats" title="주요 지표" onError={failure => { if (failure instanceof ApiError && failure.status === 401) void perform("stats-session", async () => { throw failure; }); }} /> : view === "dashboard" ? (
+      {view === "survey" ? <StudySurvey key={profile.id} csrfToken={profile.csrfToken} onUnauthorized={failure => void perform("survey-session", async () => { throw failure; })} onReauthenticate={() => { setView("dashboard"); window.history.replaceState(null, "", "/"); }} /> : view === "manual" ? <ManualView /> : view === "stats" ? <StatsView endpoint="/me/stats" title="주요 지표" onError={failure => { if (failure instanceof ApiError && failure.status === 401) void perform("stats-session", async () => { throw failure; }); }} /> : view === "dashboard" ? (
         <>
         <MembershipCard profile={profile} development={development} />
         <div className="dashboard-grid">

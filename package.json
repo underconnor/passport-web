@@ -18,7 +18,8 @@
     "test:browser-discord": "npm run build && node --test test/discord-connection.browser.mjs",
     "test:browser-membership": "npm run build && node --test test/membership-servers.browser.mjs",
     "test:browser-stats": "npm run build && node --test test/stats.browser.mjs",
-    "test:browser-manual": "npm run build && node --test test/manual.browser.mjs"
+    "test:browser-manual": "npm run build && node --test test/manual.browser.mjs",
+    "test:browser-survey": "npm run build && node --test test/survey.browser.mjs"
   },
   "dependencies": {
     "react": "19.3.0",
