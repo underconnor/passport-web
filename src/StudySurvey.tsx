@@ -21,7 +21,6 @@ export function StudySurvey({ id, csrfToken, onUnauthorized, onReauthenticate }:
   const [saved,setSaved] = useState(false);
   const [attempt,setAttempt] = useState(0);
   const active = useRef<AbortController|null>(null);
-  const mousePainted = useRef(false);
   const drag = useRef<{base:Set<number>; anchor:number; value:boolean; pointer:number}|null>(null);
   const unauthorized = useRef(onUnauthorized); unauthorized.current = onUnauthorized;
   function failure(e: unknown) {
@@ -48,12 +47,11 @@ export function StudySurvey({ id, csrfToken, onUnauthorized, onReauthenticate }:
     setSaved(false); setSelected(prev=>{const next=new Set(prev); if(next.has(id))next.delete(id);else next.add(id);return next;});
   }
   function start(event:PointerEvent<HTMLDivElement>) {
-    if(disabled || event.pointerType==="touch" || event.button!==0)return;
+    if(disabled || !event.isPrimary || event.button!==0)return;
     const cell=(event.target as HTMLElement).closest<HTMLElement>("[data-slot]");
     if(!cell)return;
     const id=Number(cell.dataset.slot);
     event.preventDefault();
-    mousePainted.current=true;
     drag.current={base:new Set(selected),anchor:id,value:!selected.has(id),pointer:event.pointerId};
     event.currentTarget.setPointerCapture(event.pointerId); paint(id);
   }
@@ -65,7 +63,7 @@ export function StudySurvey({ id, csrfToken, onUnauthorized, onReauthenticate }:
     setSaved(false);setSelected(result);
   }
   function move(event:PointerEvent<HTMLDivElement>){if(!drag.current||drag.current.pointer!==event.pointerId)return;const cell=document.elementFromPoint(event.clientX,event.clientY)?.closest<HTMLElement>("[data-slot]");if(cell)paint(Number(cell.dataset.slot));}
-  function stop(){drag.current=null;}
+  function stop(event:PointerEvent<HTMLDivElement>){if(drag.current?.pointer===event.pointerId)drag.current=null;}
   function toggleDay(day:number) { if(disabled)return;setSaved(false);setSelected(prev=>{const next=new Set(prev);const all=Array.from({length:24},(_,i)=>day*24+i);const clear=all.every(x=>next.has(x));for(const i of all)clear?next.delete(i):next.add(i);return next;}); }
   function requestSubmit() {
     if(form?.response) void submit();
@@ -92,7 +90,7 @@ export function StudySurvey({ id, csrfToken, onUnauthorized, onReauthenticate }:
     <div className="survey-question"><div className="survey-question-head"><h3>{form.survey.question}</h3><button type="button" disabled={disabled||selected.size===0} onClick={()=>{setSelected(new Set());setSaved(false)}}>지우기</button></div>
     <div className="survey-grid" aria-label="주간 시간표" onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
       <span aria-hidden="true"/>{form.survey.days.map((day,d)=><button className="survey-day" key={day} type="button" disabled={disabled} onClick={()=>toggleDay(d)} aria-label={day+"요일 전체 선택 또는 해제"}>{day}</button>)}
-      {Array.from({length:24},(_,t)=><Fragment key={t}><span className={"survey-time "+(t%2?"muted":"")}>{time(t)}</span>{form.survey.days.map((day,d)=>{const id=d*24+t;return <button key={id} type="button" className={"survey-cell "+(selected.has(id)?"selected":"")+(t%2?" half":"")} data-slot={id} aria-label={day+"요일 "+time(t)+"–"+time(t+1)} aria-pressed={selected.has(id)} disabled={disabled} onClick={event=>{if(event.detail===0||!mousePainted.current)toggle(id);mousePainted.current=false;}} onTouchStart={()=>{mousePainted.current=false}}/>} )}</Fragment>)}
+      {Array.from({length:24},(_,t)=><Fragment key={t}><span className={"survey-time "+(t%2?"muted":"")}>{time(t)}</span>{form.survey.days.map((day,d)=>{const id=d*24+t;return <button key={id} type="button" className={"survey-cell "+(selected.has(id)?"selected":"")+(t%2?" half":"")} data-slot={id} aria-label={day+"요일 "+time(t)+"–"+time(t+1)} aria-pressed={selected.has(id)} disabled={disabled} onClick={event=>{if(event.detail===0)toggle(id);}} onContextMenu={event=>event.preventDefault()}/>} )}</Fragment>)}
       <span className="survey-time">23:00</span>
     </div>
     <label className="survey-unavailable"><input type="checkbox" checked={unavailable} disabled={busy} onChange={e=>{setUnavailable(e.target.checked);if(e.target.checked)setSelected(new Set());setSaved(false)}}/>참여 어려움 (희망하지 않음)</label></div>

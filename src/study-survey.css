@@ -14,7 +14,7 @@
 .survey-question h3{font-size:19px;letter-spacing:-.04em;margin:0;font-weight:550}
 .survey-question-head button{border:0;background:transparent;box-shadow:none;padding:6px;color:#657084;font-size:14px;white-space:nowrap}
 .survey-grid{display:grid;grid-template-columns:51px repeat(5,minmax(0,1fr));gap:2px;align-items:center;user-select:none}
-.survey-grid button.survey-cell{padding:0;min-height:24px;border:0;border-radius:3px;background:#edf0f4;box-shadow:none;min-width:0}
+.survey-grid button.survey-cell{touch-action:none;-webkit-touch-callout:none;padding:0;min-height:24px;border:0;border-radius:3px;background:#edf0f4;box-shadow:none;min-width:0}
 .survey-grid button.survey-cell.selected{background:#2867d6}
 .survey-grid button.survey-cell:hover:not(:disabled):not(.selected){background:#dce7fc}
 .survey-grid button.survey-cell:focus-visible,.survey-day:focus-visible{outline:2px solid #173b81;outline-offset:1px}
