@@ -58,10 +58,17 @@ test('touch drag selects and clears a rectangular range with actual CDP touch in
   const point=async id=>ev('(()=>{const r=document.querySelector(\'[data-slot="'+id+'"]\').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()');
   const a=await point(0),b=await point(26);
   assert.ok(a.y>=0&&b.y<844);
-  assert.equal(await ev('getComputedStyle(document.querySelector("[data-slot]")).touchAction'),'none');
+  assert.equal(await ev('getComputedStyle(document.querySelector("[data-slot]")).touchAction'),'pan-y');
   const tap=async p=>{await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[p]});await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await wait(150)};
-  const drag=async()=>{await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[a]});for(let i=1;i<=8;i++){await cdp('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:a.x+(b.x-a.x)*i/8,y:a.y+(b.y-a.y)*i/8}]});await wait(30)}await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await wait(150)};
+  const drag=async()=>{await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[a]});await wait(340);for(let i=1;i<=8;i++){await cdp('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:a.x+(b.x-a.x)*i/8,y:a.y+(b.y-a.y)*i/8}]});await wait(30)}await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await wait(150)};
   const selected=async()=>ev('Array.from(document.querySelectorAll("[data-slot][aria-pressed=true]"),e=>Number(e.dataset.slot)).sort((a,b)=>a-b)');
+  const priorScroll=await ev('scrollY');
+  await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:a.x,y:a.y+90}]});
+  for(let i=1;i<=5;i++){await cdp('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:a.x,y:a.y+90-i*28}]});await wait(15)}
+  await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await wait(250);
+  assert.deepEqual(await selected(),[]);assert.ok(await ev('scrollY')>priorScroll,'quick swipe scrolls');
+  await ev('document.querySelector("[data-slot]").scrollIntoView({block:"center"})');await wait(300);
+  Object.assign(a,await point(0));Object.assign(b,await point(26));
   await drag();assert.deepEqual(await selected(),[0,1,2,24,25,26]);
   await drag();assert.deepEqual(await selected(),[]);
   await tap(a);assert.deepEqual(await selected(),[0]);

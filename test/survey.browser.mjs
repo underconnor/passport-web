@@ -32,18 +32,18 @@ const inspect=async expression=>{let value=JSON.parse(await browser('eval',`JSON
 const until=async expression=>{for(let n=0;n<20;n++){if(await inspect(expression))return;await new Promise(resolve=>setTimeout(resolve,250));}assert.fail(expression);};
 const click=name=>browser('find','role','button','click','--name',name);
 const open=async url=>{await browser('open','about:blank');await browser('open',url);await browser('wait','--load','networkidle')};
-test('study survey portal requires login, selects weekday times, persists and edits responses',{timeout:180000},async()=>{
+test('study survey portal requires login, submits once and persists completion',{timeout:180000},async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port+'/s/w26g7m4Q';
  try{
   await open(origin);await until('Boolean(document.querySelector(".survey-login-card"))');assert.equal(await inspect('document.querySelector(".survey-grid")===null'),true);assert.equal(surveyGets,0);assert.equal(await inspect('document.querySelector(".app-sidebar, .topbar, nav")===null'),true);
   signedIn=true;await browser('eval','sessionStorage.setItem("passport-survey-return",JSON.stringify({id:"w26g7m4Q",at:Date.now()}))');await browser('open',origin.replace('/s/w26g7m4Q','/'));await until('location.pathname==="/s/w26g7m4Q"');await until('document.querySelectorAll("[data-slot]").length===120');
-  assert.equal(await inspect('document.querySelector(".survey-person").textContent.includes("20260001")'),true);assert.equal(await inspect('document.querySelectorAll(".survey-person input").length'),0);assert.equal(await inspect('document.querySelector(".survey-person small, .survey-legend, .survey-consent, .survey-tz")===null'),true);assert.equal(await inspect('document.querySelector(".survey-confirm").open'),false);assert.equal(await inspect('document.querySelector(".app-sidebar, .topbar, nav")===null'),true);
+  assert.equal(await inspect('document.querySelector(".survey-person").textContent.includes("20260001")'),true);assert.equal(await inspect('document.querySelectorAll(".survey-person input").length'),0);assert.equal(await inspect('document.querySelector(".survey-person small, .survey-legend, .survey-consent, .survey-tz")===null'),true);assert.equal(await inspect('document.querySelector(".survey-confirm")===null'),true);assert.equal(await inspect('document.querySelector(".app-sidebar, .topbar, nav")===null'),true);
   await browser('set','viewport','1440','900');await browser('screenshot','/tmp/overworld-survey-desktop.png','--full');await browser('set','viewport','390','844');await browser('screenshot','/tmp/overworld-survey-mobile-v5.png','--full');await browser('set','viewport','1440','900');
   await click('월요일 11:00–11:30');await until('document.querySelectorAll("[data-slot]")[0].getAttribute("aria-pressed")==="true"');
-  await click('금요일 22:30–23:00');await click('제출');await until('document.querySelector(".survey-confirm").open');assert.equal(payload,null);await click('동의하고 제출');await until('Boolean(document.querySelector(".survey-success"))');assert.deepEqual(payload.slots,[0,119]);assert.equal(payload.unavailable,false);assert.equal(payload.consentAccepted,true);assert.equal(Object.hasOwn(payload,'studentId'),false);
-  await open(origin);await until('Boolean(document.querySelector(".survey-success"))');assert.equal(await inspect('document.querySelectorAll(".survey-cell.selected").length'),2);
+  await click('금요일 22:30–23:00');await click('제출');await until('Boolean(document.querySelector(".survey-complete"))');assert.deepEqual(payload.slots,[0,119]);assert.equal(payload.unavailable,false);assert.equal(payload.consentAccepted,true);assert.equal(Object.hasOwn(payload,'studentId'),false);
+  await open(origin);await until('Boolean(document.querySelector(".survey-complete"))');assert.equal(await inspect('document.querySelectorAll(".survey-cell").length'),0);
   await browser('set','viewport','390','844');assert.equal(await inspect('document.documentElement.scrollWidth<=innerWidth'),true);await browser('screenshot','/tmp/overworld-survey-mobile.png','--full');
-  await browser('find','role','checkbox','click','--name','참여 어려움 (희망하지 않음)');await until('document.querySelectorAll(".survey-cell:disabled").length===120');await click('응답 수정');await until('Boolean(document.querySelector(".survey-success"))');assert.equal(payload.unavailable,true);assert.deepEqual(payload.slots,[]);
+  assert.equal(await inspect('document.querySelector(".survey-submit-button")===null'),true);assert.deepEqual(payload.slots,[0,119]);
   assert.equal(await browser('errors'),'');
  }finally{await browser('close').catch(()=>{});await new Promise(r=>server.close(r));}
 });
